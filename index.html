@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jalebi Pakro</title>
+<meta name="claude:search" content="Jalebi Pakro is a quick arcade game. Move a thaal left and right to catch falling jalebis and gulab jamuns while dodging chillies. Build combos for a higher score. Works with touch, mouse and arrow keys. Similar to fruit-catcher games.">
+<style>
+:root{color-scheme:dark;--bg:#1b0f1f;--panel:#2a1630;--ink:#fff3dc;--sun:#ffb21e;--chilli:#ff4b3a;--mute:#c9a9b8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#1b0f1f}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:"Baloo 2","Trebuchet MS",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
+#wrap{position:relative;width:min(100vw,420px);aspect-ratio:9/14;max-height:100vh}
+canvas{width:100%;height:100%;display:block;background:linear-gradient(#3a1a3f,#1b0f1f);border-radius:18px;touch-action:none}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;background:rgba(27,15,31,.86);border-radius:18px}
+#ov.hide{display:none}
+h1{font-size:46px;line-height:1;margin:0 0 10px;color:var(--sun);letter-spacing:-1px}
+p{margin:6px 0;color:var(--mute);font-size:17px;line-height:1.35;max-width:300px}
+#sc{font-size:22px;color:var(--ink);margin:10px 0}
+button{margin-top:18px;font:inherit;font-size:22px;font-weight:700;padding:10px 34px;border:0;border-radius:999px;background:var(--sun);color:#3a1a00;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c" width="360" height="560" aria-label="Jalebi Pakro game"></canvas>
+<div id="ov">
+<h1 id="t">Jalebi Pakro</h1>
+<p id="d">Thaal ko left-right hilao. Jalebi aur gulab jamun pakro, mirchi se bacho!</p>
+<div id="sc"></div>
+<button id="go">Shuru karo</button>
+<p style="font-size:14px;margin-top:14px">Touch, mouse ya arrow keys</p>
+</div>
+</div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=360,H=560;
+const ov=document.getElementById('ov'),go=document.getElementById('go');
+let best=0;try{best=+localStorage.getItem('jp_best')||0}catch(e){}
+let st='menu',px=W/2,tx=W/2,items=[],parts=[],pops=[],score,lives,combo,t,spawn,shake,keys={};
+const PW=84,PY=H-62;
+function reset(){score=0;lives=3;combo=0;t=0;spawn=0;items=[];parts=[];pops=[];shake=0;px=tx=W/2}
+function start(){reset();st='play';ov.classList.add('hide')}
+go.onclick=start;
+function end(){st='over';if(score>best){best=score;try{localStorage.setItem('jp_best',best)}catch(e){}}
+ document.getElementById('t').textContent='Khel khatam!';
+ document.getElementById('d').textContent=score>=best&&score>0?'Naya record bana diya!':'Thori aur koshish, record door nahi.';
+ document.getElementById('sc').textContent='Score '+score+'  |  Best '+best;
+ go.textContent='Dobara khelo';ov.classList.remove('hide')}
+function pos(e){const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)/r.width*W}
+cv.addEventListener('pointermove',pos);cv.addEventListener('pointerdown',pos);
+addEventListener('keydown',e=>{keys[e.key]=1;if((e.key==='Enter'||e.key===' ')&&st!=='play'){start();e.preventDefault()}});
+addEventListener('keyup',e=>keys[e.key]=0);
+function add(){
+ const r=Math.random(),lvl=Math.min(t/1800,1);
+ let k=r<.2+lvl*.12?'m':r<.32+lvl*.12?'g':'j';
+ items.push({k,x:30+Math.random()*(W-60),y:-20,v:1.8+lvl*2.4+Math.random()*.8,a:Math.random()*6,s:k==='g'?15:17})
+}
+function burst(X,Y,c){for(let i=0;i<10;i++)parts.push({x:X,y:Y,vx:(Math.random()-.5)*5,vy:-Math.random()*4,l:24,c})}
+function pop(X,Y,s,c){pops.push({x:X,y:Y,s,l:40,c})}
+function hurt(){lives--;combo=0;shake=10;if(lives<=0)end()}
+function update(){
+ t++;
+ const sp=5.5;
+ if(keys.ArrowLeft||keys.a)tx-=sp;if(keys.ArrowRight||keys.d)tx+=sp;
+ tx=Math.max(PW/2,Math.min(W-PW/2,tx));px+=(tx-px)*.35;
+ spawn--;if(spawn<=0){add();spawn=Math.max(22,60-t/40)}
+ for(const i of items){i.y+=i.v;i.a+=.05}
+ for(const i of items){
+  if(i.y>PY-8&&i.y<PY+14&&Math.abs(i.x-px)<PW/2+4&&!i.d){
+   i.d=1;
+   if(i.k==='m'){hurt();burst(i.x,i.y,'#ff4b3a');pop(i.x,i.y,'Aah!','#ff4b3a')}
+   else{combo++;const m=Math.min(1+Math.floor(combo/5),5),p=(i.k==='g'?5:1)*m;score+=p;burst(i.x,i.y,i.k==='g'?'#8a4a2a':'#ffb21e');pop(i.x,i.y,'+'+p+(m>1?' x'+m:''),'#ffd36b')}
+  }else if(i.y>H+20&&!i.d){i.d=1;if(i.k!=='m'){hurt();pop(i.x,H-30,'Gir gayi!','#ff8a7a')}}
+ }
+ items=items.filter(i=>!i.d);
+ for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.l--}parts=parts.filter(p=>p.l>0);
+ for(const p of pops){p.y-=1;p.l--}pops=pops.filter(p=>p.l>0);
+ if(shake>0)shake--;
+}
+function jalebi(X,Y,r,a){
+ x.save();x.translate(X,Y);x.rotate(a);x.strokeStyle='#ff8a00';x.lineWidth=5;x.lineCap='round';
+ x.beginPath();for(let q=0;q<Math.PI*5;q+=.2){const rr=2+q*r/16;x.lineTo(Math.cos(q)*rr,Math.sin(q)*rr)}x.stroke();
+ x.strokeStyle='#ffd36b';x.lineWidth=1.5;x.stroke();x.restore()
+}
+function draw(){
+ x.save();
+ if(shake)x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ x.clearRect(-10,-10,W+20,H+20);
+ // stars
+ x.fillStyle='rgba(255,243,220,.25)';for(let i=0;i<24;i++){x.fillRect((i*97)%W,((i*53+t*(.1+i%3*.05))%H),2,2)}
+ for(const i of items){
+  if(i.k==='j')jalebi(i.x,i.y,i.s,i.a);
+  else if(i.k==='g'){x.fillStyle='#6b2f17';x.beginPath();x.arc(i.x,i.y,i.s,0,7);x.fill();x.fillStyle='rgba(255,200,140,.5)';x.beginPath();x.arc(i.x-5,i.y-5,4,0,7);x.fill()}
+  else{x.font='30px serif';x.textAlign='center';x.textBaseline='middle';x.fillText('\u{1F336}\uFE0F',i.x,i.y)}
+ }
+ // thaal
+ x.fillStyle='#d9d9e3';x.beginPath();x.ellipse(px,PY+4,PW/2,12,0,0,7);x.fill();
+ x.fillStyle='#8f8fa3';x.beginPath();x.ellipse(px,PY+2,PW/2-8,7,0,0,7);x.fill();
+ for(const p of parts){x.globalAlpha=p.l/24;x.fillStyle=p.c;x.fillRect(p.x,p.y,4,4)}x.globalAlpha=1;
+ x.font='700 18px "Baloo 2",sans-serif';x.textAlign='center';
+ for(const p of pops){x.globalAlpha=p.l/40;x.fillStyle=p.c;x.fillText(p.s,p.x,p.y)}x.globalAlpha=1;
+ x.restore();
+ // HUD
+ x.fillStyle='#fff3dc';x.font='700 26px "Baloo 2",sans-serif';x.textAlign='left';x.textBaseline='alphabetic';x.fillText(score,16,36);
+ x.font='14px "Baloo 2",sans-serif';x.fillStyle='#c9a9b8';x.fillText('Best '+best,16,54);
+ x.textAlign='right';x.font='22px serif';x.fillText('\u2764\uFE0F'.repeat(Math.max(lives,0)),W-14,36);
+ if(combo>=5){x.fillStyle='#ffb21e';x.font='700 16px "Baloo 2",sans-serif';x.fillText('Combo x'+Math.min(1+Math.floor(combo/5),5),W-14,58)}
+}
+function loop(){if(st==='play')update();draw();requestAnimationFrame(loop)}
+reset();loop();
+</script>
+</body>
+</html>
